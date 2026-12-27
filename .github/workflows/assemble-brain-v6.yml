@@ -1,0 +1,32 @@
+name: Assemble Brain v6
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download parts, assemble, verify
+        run: |
+          set -euo pipefail
+          mkdir work && cd work
+          gh release download brain-v6.0.0 -R "$GITHUB_REPOSITORY" --pattern 'orbital-brain-v6.gguf.part-*'
+          ls -l
+          cat orbital-brain-v6.gguf.part-00 orbital-brain-v6.gguf.part-01 orbital-brain-v6.gguf.part-02 orbital-brain-v6.gguf.part-03 orbital-brain-v6.gguf.part-04 orbital-brain-v6.gguf.part-05 orbital-brain-v6.gguf.part-06 orbital-brain-v6.gguf.part-07 > orbital-brain-v6.gguf
+          size=$(stat -c%s orbital-brain-v6.gguf)
+          echo "size=$size"
+          test "$size" = "1107414592"
+          echo "1a2c24483610f577420a7e2f24675f05053d77503f9cf2aeced4fd24d7bd02a6  orbital-brain-v6.gguf" | sha256sum -c -
+      - name: Upload gguf, delete parts, publish
+        run: |
+          set -euo pipefail
+          cd work
+          gh release upload brain-v6.0.0 orbital-brain-v6.gguf -R "$GITHUB_REPOSITORY" --clobber
+          for i in 00 01 02 03 04 05 06 07; do
+            gh release delete-asset brain-v6.0.0 "orbital-brain-v6.gguf.part-$i" -R "$GITHUB_REPOSITORY" --yes
+          done
+          gh release edit brain-v6.0.0 -R "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view brain-v6.0.0 -R "$GITHUB_REPOSITORY" --json tagName,isDraft,assets
